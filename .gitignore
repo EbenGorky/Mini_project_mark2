@@ -1,0 +1,13 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.ultralytics/
+vision/logs/
+vision/train/datasets/
+simulator/videos/
+_backup_staging/
+*.log
+*.pid
+.DS_Store

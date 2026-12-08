@@ -1,0 +1,76 @@
+# ============================================================
+# Helmet Vision Mark 2 — Configuration
+# ============================================================
+
+# Stream source
+stream:
+  url: "http://localhost:4000/stream"   # Default: local simulator
+  reconnect_interval_sec: 3.0
+  loop_video: true
+
+# Display
+display:
+  window_title: "Helmet Vision Mark 2 — Construction Safety"
+  target_width:  960
+  target_height: 540
+
+# Scene Classifier (On-site / Safe-zone gate)
+scene:
+  model_path: "models/scene_classifier.pt"
+  check_every_n_frames: 30        # Run classifier once per second at 30fps
+  confidence_threshold: 0.80      # Min confidence to count as a vote
+  activation_votes: 8             # Consecutive ON-SITE votes to go ACTIVE
+  deactivation_votes: 10          # Consecutive SAFE-ZONE votes to go STANDBY
+  force_active: false             # Set true to skip scene gate (testing)
+
+# YOLO Object Detection
+detection:
+  model_path: "models/yolov8n.pt"
+  confidence_threshold: 0.35
+  iou_threshold: 0.45
+  device: "cuda:0"
+  imgsz: 640
+
+# Hazard-specific settings
+hazards:
+  edges:
+    search_top_ratio: 0.30
+    search_bottom_ratio: 0.85
+    danger_bottom_ratio: 0.65
+    canny_low: 50
+    canny_high: 150
+    min_line_length_ratio_of_width: 25
+
+  vehicles:
+    high_risk_area_ratio: 0.12    # Vehicle > 12% of frame = HIGH risk
+    medium_risk_area_ratio: 0.04
+    approach_growth_rate: 0.05
+
+  fire_smoke:
+    use_classical_fire: true      # Classical fire detection (reliable)
+    use_classical_smoke: false    # Classical smoke OFF — too many false positives
+    fire_min_area: 1200           # Min pixel area for fire region
+    smoke_min_area: 15000         # Min pixel area for smoke (large region only)
+
+  overhead:
+    overhead_zone_ratio: 0.50     # Look in top 50% of frame
+    danger_ratio: 0.45            # Object bottom below 45% = HIGH risk
+    classical_min_area_ratio: 0.008   # Min object size (0.8% of frame)
+    classical_min_aspect: 1.5     # Min width/height ratio (beams are wide)
+    classical_max_aspect: 20.0    # Max width/height ratio
+    classical_darkness_thresh: 80 # How much darker than background
+    classical_bg_brightness: 140  # Min background brightness (sky/ceiling)
+    hold_frames: 6                # Hold detection for N frames
+
+# Risk Engine
+risk:
+  escalation_frames: 3            # Frames before escalating to alert
+  deescalation_frames: 10         # Frames before clearing alert
+  audio_cooldown_sec: 5.0         # Min seconds between same-type audio alerts
+
+# Alerts & Logging
+alerts:
+  audio_enabled: true
+  log_events: true
+  log_dir: "logs"
+  save_snapshots: true
