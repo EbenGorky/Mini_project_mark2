@@ -1,35 +1,37 @@
-# Full Project Backup & Restore Guide
+# Full Project Backup & Restore Guide (Pure Git Batches)
 
-This repository contains the complete Helmet Vision Mark 2 codebase, trained weights (`vision/models/scene_classifier.pt`, `vision/yolov8n.pt`), pinned Python dependencies (`vision/requirements-lock.txt`), full non-`venv` file inventory (`FILE_INVENTORY.txt`), archive checksums (`SHA256SUMS.txt`), and `restore_backup.sh`.
+This repository backs up the entire **Helmet Vision Mark 2** project using standard `git push` without `github-cli` or `git-lfs`.
 
-Heavy datasets, raw videos, and `37,737` log snapshots (`~9.5 GB` raw, `~7.1 GB` zstd-compressed) are packaged as `< 1.8 GiB` archives in `_backup_staging/` for upload to a GitHub Release (`backup-v1`) so the Git repository stays fast and well under GitHub's 100 MB per-file and 2 GB per-push limits.
+## Branch Layout
+- `main` — Code, configs, scripts, docs, trained weights (`vision/models/scene_classifier.pt`, `vision/yolov8n.pt`), `vision/requirements-lock.txt`, `FILE_INVENTORY.txt`, `VIDEO_SHA256SUMS.txt`, and `restore_backup.sh`.
+- `backup/logs-1` .. `backup/logs-5` — All `37,739` files in `vision/logs/` (`events.csv`, `events.jsonl`, and `37,737` snapshot images), `< 1.3 GiB` per branch.
+- `backup/datasets-frames` — All `10,472` files in `vision/train/datasets/scene_classifier/{train,val,raw}/` (`~551 MB`).
+- `backup/videos-1` .. `backup/videos-4` — All files in `vision/train/datasets/scene_classifier/raw_pov/` and `simulator/videos/`, with the 14 videos `> 85 MiB` split into `< 85 MiB` `.part-*` files (`< 1.2 GiB` per branch).
 
-## Upload to a New GitHub Repository
+## Push Everything to GitHub (One Batch at a Time)
 
-1. Install and authenticate GitHub CLI (Arch Linux):
-   ```bash
-   sudo pacman -S github-cli
-   gh auth login
-   gh auth setup-git
-   ```
-2. Push the `main` branch:
-   ```bash
-   git remote add origin <YOUR_NEW_GITHUB_REPO_URL>
-   git push -u origin main
-   ```
-3. Upload all backup archives from `_backup_staging/` to GitHub Release `backup-v1`:
-   ```bash
-   gh release create backup-v1 _backup_staging/* \
-     --title "Full Project Backup v1" \
-     --notes "Complete backup of vision/logs, vision/train/datasets, and simulator/videos."
-   ```
-
-## Restore Everything on a Fresh Machine
+Each branch stays well below GitHub's `2 GB` single-push limit and `100 MB` per-file limit:
 
 ```bash
-git clone <YOUR_NEW_GITHUB_REPO_URL>
-cd Mini_Project
-./restore_backup.sh backup-v1
+git push -u origin main
+git push -u origin backup/logs-1
+git push -u origin backup/logs-2
+git push -u origin backup/logs-3
+git push -u origin backup/logs-4
+git push -u origin backup/logs-5
+git push -u origin backup/datasets-frames
+git push -u origin backup/videos-1
+git push -u origin backup/videos-2
+git push -u origin backup/videos-3
+git push -u origin backup/videos-4
+```
+
+## Restore Everything on a Fresh Clone
+
+```bash
+git clone https://github.com/EbenGorky/Mini_project_mark2.git
+cd Mini_project_mark2
+./restore_backup.sh
 python3 -m venv venv
 ./venv/bin/pip install -r vision/requirements-lock.txt
 ```

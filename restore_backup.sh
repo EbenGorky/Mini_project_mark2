@@ -1,52 +1,48 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Restore Mini_Project data archives (logs, snapshots, training datasets, simulator videos)
-# from either a GitHub Release (default: backup-v1) or a local staging directory.
+# Restore Mini_Project data, images, datasets, and videos from the backup/* Git branches
+# and reassemble split >85 MiB .mp4.part-* files.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RELEASE_TAG="${1:-backup-v1}"
-STAGING_DIR="${STAGING_DIR:-$SCRIPT_DIR/_backup_staging}"
-
 cd "$SCRIPT_DIR"
 
-if [[ ! -d "$STAGING_DIR" ]] || [[ -z "$(ls -A "$STAGING_DIR" 2>/dev/null || true)" ]]; then
-    if ! command -v gh >/dev/null 2>&1; then
-        echo "Error: 'gh' (GitHub CLI) is required to download release assets when $STAGING_DIR is empty." >&2
-        exit 1
-    fi
-    mkdir -p "$STAGING_DIR"
-    echo "Downloading assets from GitHub Release '$RELEASE_TAG' into $STAGING_DIR..."
-    gh release download "$RELEASE_TAG" --dir "$STAGING_DIR"
+BACKUP_BRANCHES=(
+    backup/logs-1
+    backup/logs-2
+    backup/logs-3
+    backup/logs-4
+    backup/logs-5
+    backup/datasets-frames
+    backup/videos-1
+    backup/videos-2
+    backup/videos-3
+    backup/videos-4
+)
+
+echo "Fetching backup branches from origin..."
+git fetch origin "${BACKUP_BRANCHES[@]}"
+
+for branch in "${BACKUP_BRANCHES[@]}"; do
+    echo "Restoring files from origin/$branch..."
+    for path in vision/logs vision/train/datasets simulator/videos; do
+        if git cat-file -e "origin/${branch}:${path}" 2>/dev/null; then
+            git archive "origin/$branch" "$path" | tar -xf - -C "$SCRIPT_DIR"
+        fi
+    done
+done
+
+echo "Reassembling split >85 MiB video files..."
+while IFS= read -r first_part; do
+    base_video="${first_part%.part-00}"
+    echo "Reassembling $base_video..."
+    cat "${base_video}.part-"* > "$base_video"
+done < <(find vision/train/datasets simulator/videos -type f -name "*.mp4.part-00" | sort)
+
+if [[ -f "$SCRIPT_DIR/VIDEO_SHA256SUMS.txt" ]]; then
+    echo "Verifying reassembled video SHA-256 checksums..."
+    sha256sum -c "$SCRIPT_DIR/VIDEO_SHA256SUMS.txt"
 fi
-
-echo "Verifying SHA-256 checksums..."
-if [[ -f "$STAGING_DIR/SHA256SUMS.txt" ]]; then
-    (cd "$STAGING_DIR" && sha256sum -c SHA256SUMS.txt)
-elif [[ -f "$SCRIPT_DIR/SHA256SUMS.txt" ]]; then
-    (cd "$STAGING_DIR" && sha256sum -c "$SCRIPT_DIR/SHA256SUMS.txt")
-else
-    echo "Warning: SHA256SUMS.txt not found; skipping checksum verification." >&2
-fi
-
-extract_split_or_single() {
-    local base_name="$1"
-    if ls "$STAGING_DIR/${base_name}.part-"* >/dev/null 2>&1; then
-        echo "Restoring split archive ${base_name}.part-*..."
-        cat "$STAGING_DIR/${base_name}.part-"* | zstd -d | tar -xf - -C "$SCRIPT_DIR"
-    elif [[ -f "$STAGING_DIR/${base_name}" ]]; then
-        echo "Restoring archive ${base_name}..."
-        zstd -d -c "$STAGING_DIR/${base_name}" | tar -xf - -C "$SCRIPT_DIR"
-    else
-        echo "Error: Missing archive $base_name in $STAGING_DIR" >&2
-        exit 1
-    fi
-}
-
-extract_split_or_single "vision_logs.tar.zst"
-extract_split_or_single "vision_train_raw_pov.tar.zst"
-extract_split_or_single "vision_train_frames.tar.zst"
-extract_split_or_single "simulator_videos.tar.zst"
 
 echo "Restore complete. Recreate the Python environment if needed with:"
 echo "  python3 -m venv venv && ./venv/bin/pip install -r vision/requirements-lock.txt"

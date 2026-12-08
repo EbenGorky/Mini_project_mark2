@@ -1,12 +1,11 @@
-1466	./BACKUP.md
+1670	./BACKUP.md
 0	./FILE_INVENTORY.txt
 144	./.gitignore
 8511	./PLAN.md
 2246	./README.md
-2095	./restore_backup.sh
+1513	./restore_backup.sh
 739	./run_simulator.sh
 497	./run_vision.sh
-579	./SHA256SUMS.txt
 23139	./simulator/server.py
 295830516	./simulator/videos/construction_pov.mp4
 138839210	./simulator/videos/safe_zone_pov.mp4
@@ -16,6 +15,7 @@
 6739909	./simulator/videos/test_construction.mp4
 230	./stop_all.sh
 346	./stop_simulator.sh
+1928	./VIDEO_SHA256SUMS.txt
 12027	./vision/app.py
 2640	./vision/config.yaml
 7239	./vision/core/alerts.py
